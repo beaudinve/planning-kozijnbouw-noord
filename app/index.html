@@ -498,7 +498,7 @@ function calPanel(st){
       h+=`<button type="button" class="${cls}" data-day="${d}" ${d<min?'disabled':''} aria-label="${nlDatumJ(d)}" aria-pressed="${d>=st.van&&d<=st.tot}">${fromISO(d).getDate()}</button>`}
       if(addDays(m0,w*7+6)>=last)break}
     h+=`</div></div>`}
-  return h+`</div><div class="cal-bot"><button type="button" class="btn btn-g" data-cal="today" style="height:36px">Naar vandaag</button><span class="mut">${periode(st.van,st.tot)}</span><button type="button" class="btn btn-p" data-cal="close" style="height:36px">Klaar</button></div></div>`;
+  return h+`</div><div class="cal-bot"><button type="button" class="btn btn-g" data-cal="today" style="height:36px">Naar vandaag</button><span class="mut">${st.van&&st.tot?periode(st.van,st.tot):''}</span><button type="button" class="btn btn-p" data-cal="close" style="height:36px">Klaar</button></div></div>`;
 }
 function calClick(st,el){
   const c=el.dataset.cal;
@@ -508,7 +508,7 @@ function calClick(st,el){
   if(c==='close')return 'close';
   const d=el.dataset.day;if(!d)return 0;
   if(st.stap==='van'){st.van=d;if(st.tot<d)st.tot=d;st.stap='tot';return 1}
-  if(d<st.van){st.van=d;return 1}
+  if(!st.van||d<st.van){st.van=d;if(!st.tot||st.tot<d)st.tot=d;return 1}
   st.tot=d;return 'close';
 }
 function tijdPanel(cur){
@@ -522,7 +522,7 @@ function tijdBtn(label,val,key,act){return `<div class="lbl"><span>${label}</spa
 /* koppelt de kiezers in een open dialoog; set(key,val) voor tijden */
 function wirePickers(st,lees,redraw){
   modal.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>{lees();const p=b.dataset.pick,stap=b.dataset.stap;
-    if(p==='datum'){if(st.picker==='datum'&&st.stap===stap)st.picker=null;else{st.picker='datum';st.stap=stap;st.calM=mk(stap==='tot'?st.tot:st.van)}}
+    if(p==='datum'){if(st.picker==='datum'&&st.stap===stap)st.picker=null;else{st.picker='datum';st.stap=stap;st.calM=mk((stap==='tot'?st.tot:st.van)||st.van||today())}}
     else st.picker=st.picker===p?null:p;redraw()}));
   modal.querySelectorAll('[data-cal],[data-day]').forEach(b=>b.addEventListener('click',()=>{lees();const r=calClick(st,b);if(r==='close')st.picker=null;if(r)redraw()}));
   modal.querySelectorAll('[data-tu]').forEach(b=>b.addEventListener('click',()=>{lees();const k=st.picker==='eind'?'eindtijd':'starttijd';const mm=String(st[k]||'07:00').split(':')[1]||'00';st[k]=b.dataset.tu+':'+mm;redraw()}));
@@ -692,7 +692,7 @@ function klussenLijst(){
   const term=S.zoek.trim().toLowerCase();const P=planner();const hm=mk(today());
   const ov=klusOverzicht().filter(o=>!term||[o.k.naam,o.k.plaats,o.k.adres].join(' ').toLowerCase().includes(term));
   const niet=ov.filter(o=>!o.eerste&&!o.k.aantalInp);const per={};ov.forEach(o=>{if(!o.eerste)return;const s=mk(o.eerste);if(s<S.klusMaand)return;(per[s]=per[s]||[]).push(o)});
-  const rij=o=>{const k=o.k,e=o.l[0],kl=S.klanten[k.klant_id];return `<button type="button" class="lrow k-${esc(k.kleur)}" ${P?`data-a="open-k" data-k="${esc(k.id)}"`:'disabled'}><span class="bar kdot"></span><div class="main"><div class="sb">${esc(k.naam)} ${k.ghl_id?'<span class="tag" title="Automatisch aangemaakt vanuit GoHighLevel">CRM</span>':''}</div><div class="sub">${esc((kl&&kl.adres)||k.adres)}${o.eerste?' · '+(o.eerste===o.laatste?nlKort(o.eerste):nlKort(o.eerste)+' – '+nlKort(o.laatste)):''}</div>${e?`<div class="sub" style="font-size:12px;display:flex;align-items:center;gap:6px">${I.clock} ${esc(e.starttijd)} · ${esc(e.verzamelplek)}</div>`:''}</div><div class="stack">${o.mids.slice(0,4).map(id=>av(mon(id),1)).join('')}</div><span class="status ${esc(k.status)}">${esc(k.status||'gepland')}</span></button>`};
+  const rij=o=>{const k=o.k,e=o.l[0],kl=S.klanten[k.klant_id];return `<button type="button" class="lrow k-${esc(k.kleur)}" ${P?`data-a="open-k" data-k="${esc(k.id)}"`:'disabled'}><span class="bar kdot"></span><div class="main"><div class="sb">${esc(k.naam)} ${k.ghl_id?'<span class="tag" title="Automatisch aangemaakt vanuit GoHighLevel">CRM</span>':''}</div><div class="sub">${esc((kl&&kl.adres)||k.adres)}${o.eerste?' · '+(o.eerste===o.laatste?nlKort(o.eerste):nlKort(o.eerste)+' – '+nlKort(o.laatste)):''}</div>${e?`<div class="sub" style="font-size:12px;display:flex;align-items:center;gap:6px">${I.clock} ${esc(e.starttijd)} · ${esc(e.verzamelplek)}</div>`:''}</div><div class="stack">${o.mids.slice(0,4).map(id=>av(mon(id),1)).join('')}</div>${o.eerste?`<span class="status ${esc(k.status)}">${esc(k.status||'gepland')}</span>`:''}</button>`};
   let h='';
   if(niet.length)h+=`<section class="sect"><h2>Nog in te plannen <small>${niet.length}</small></h2><div class="box divide">${niet.map(rij).join('')}</div></section>`;
   Object.keys(per).sort().forEach(s=>{h+=`<section class="sect ${s<hm?'past':''}"><h2>${maandTitel(s)} <small>${per[s].length} montage${per[s].length===1?'':'s'}</small></h2><div class="box divide">${per[s].sort((a,b)=>a.eerste.localeCompare(b.eerste)).map(rij).join('')}</div></section>`});
@@ -865,9 +865,10 @@ function vraag(t,body,knoppen){return new Promise(res=>{openModal(`<h2 id="dlg-t
 function montageDialoog(o){
   o=o||{};const inp=o.inpId?S.inplanningen[o.inpId]:null;const klus=inp?S.klussen[inp.klus_id]:(o.klusId?S.klussen[o.klusId]:null);const bewerk=!!klus;
   const klant=klus&&klus.klant_id?S.klanten[klus.klant_id]:null;
-  const d0=o.van||today();
+  /* klus die nog niet is ingepland (bijv. uit het CRM): geen datum vooraf invullen */
+  const d0=o.van||(!inp&&o.klusId?'':today());
   const st={type:klus&&TYPEN.includes(klus.type)?klus.type:'Montage',klantNaam:klant?klant.naam:(klus?klus.naam:''),titel:klus?klus.naam:montageTitel('Montage',''),titelAangepast:bewerk,adres:(klant&&klant.adres)||(klus?[klus.adres,klus.plaats].filter(Boolean).join(', '):''),email:klant&&klant.email||'',telefoon:klant&&klant.telefoon||'',van:inp?inp.start_datum:d0,tot:inp?inp.eind_datum:(o.tot||d0),heleDag:!(inp&&inp.eindtijd),starttijd:inp?inp.starttijd:INST().standaardStart,eindtijd:inp&&inp.eindtijd||'16:30',plek:inp?(inp.verzamelplek===WERKPLAATS?'werkplaats':inp.verzamelplek===LOCATIE?'locatie':'anders'):'werkplaats',plekVrij:inp&&inp.verzamelplek!==WERKPLAATS&&inp.verzamelplek!==LOCATIE?inp.verzamelplek:'',kleur:klus?klus.kleur:'oranje',notitie:inp&&inp.notitie||'',gekozen:inp?[...inp.monteur_ids]:(o.mids||[]),bevestig:false,picker:null,stap:'van'};
-  st.calM=mk(st.van);
+  st.calM=mk(st.van||today());
   const P=planner();
   if(!P){ // alleen bekijken
     const i=inp,k=klus;if(!i)return;
@@ -881,7 +882,7 @@ function montageDialoog(o){
     <div class="lbl" style="position:relative"><label for="f-klant">Klantnaam</label><input class="inp" id="f-klant" value="${esc(st.klantNaam)}" placeholder="Bijv. Fam. Bakker" autocomplete="off" ${!bewerk?'data-focus':''}>${st.sugg&&sugg.length?`<div class="sugg" id="f-sugg">${sugg.map(c=>`<button type="button" data-klant="${esc(c.id)}"><span class="sb">${esc(c.naam)}</span><span class="mut" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.adres)}</span></button>`).join('')}</div>`:''}</div>
     <div class="lbl"><label for="f-adres">Adres</label><div style="display:flex;gap:8px"><input class="inp" id="f-adres" value="${esc(st.adres)}" placeholder="Kwelderstraat 68, 8931 BA Leeuwarden"><a class="btn btn-o btn-i" id="f-map" href="${esc(mapsZoek(st.adres))}" target="_blank" rel="noopener" aria-label="Open in Google Maps">${I.pin}</a></div></div>
     <div class="g2"><label class="lbl"><span>E-mailadres klant (optioneel)</span><input class="inp" type="email" id="f-email" value="${esc(st.email)}"></label><label class="lbl"><span>Telefoon klant (optioneel)</span><input class="inp" type="tel" id="f-tel" value="${esc(st.telefoon)}"></label></div>
-    <div class="g2">${pickBtn('Van',nlDatumJ(st.van),'data-pick="datum" data-stap="van"',st.picker==='datum'&&st.stap==='van')}${pickBtn('Tot en met',nlDatumJ(st.tot),'data-pick="datum" data-stap="tot"',st.picker==='datum'&&st.stap==='tot')}</div>
+    <div class="g2">${pickBtn('Van',st.van?nlDatumJ(st.van):'Kies datum','data-pick="datum" data-stap="van"',st.picker==='datum'&&st.stap==='van')}${pickBtn('Tot en met',st.tot?nlDatumJ(st.tot):'Kies datum','data-pick="datum" data-stap="tot"',st.picker==='datum'&&st.stap==='tot')}</div>
     ${st.picker==='datum'?calPanel(st):''}
     <label style="display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:14px"><input type="checkbox" class="chk" id="f-hd" ${st.heleDag?'checked':''}> Hele dag</label>
     <div class="g2">${tijdBtn('Starttijd monteurs',st.starttijd,'start',st.picker==='start')}${st.heleDag?'<span></span>':tijdBtn('Eindtijd',st.eindtijd,'eind',st.picker==='eind')}</div>
@@ -922,7 +923,8 @@ function montageDialoog(o){
   function opslaan(){
     lees();const err=t=>{document.getElementById('f-err').textContent=t};
     if(!st.klantNaam.trim())return err('Vul een klantnaam in.');
-    if(!st.van||!st.tot||st.tot<st.van)return err('"Tot en met" ligt voor "van".');
+    if(!st.van||!st.tot)return err('Kies eerst de datums van de montage.');
+    if(st.tot<st.van)return err('"Tot en met" ligt voor "van".');
     const vrijFout=st.gekozen.filter(id=>vrijInRange(id,st.van,st.tot).length);
     if(vrijFout.length)return err(`${vrijFout.map(id=>mon(id)?mon(id).naam:'').join(', ')} heeft in deze periode een vrije dag en kan niet worden ingepland.`);
     const plek=st.plek==='werkplaats'?WERKPLAATS:st.plek==='locatie'?LOCATIE:(st.plekVrij.trim()||'Nader te bepalen');
@@ -946,7 +948,7 @@ function vrijDialoog(mid){
     const conf=inps().filter(i=>i.monteur_ids.includes(mid)&&overlapt(i.start_datum,i.eind_datum,st.van,st.tot));
     const al=vrijInRange(mid,st.van,st.tot);
     openModal(`<h2 id="dlg-t">Vrije dag aanvragen</h2><p class="mut" style="margin:-8px 0 0;font-size:14px">${esc(m.naam)}</p>
-    <div class="g2">${pickBtn('Van',nlDatumJ(st.van),'data-pick="datum" data-stap="van"',st.picker==='datum'&&st.stap==='van')}${pickBtn('Tot en met',nlDatumJ(st.tot),'data-pick="datum" data-stap="tot"',st.picker==='datum'&&st.stap==='tot')}</div>
+    <div class="g2">${pickBtn('Van',st.van?nlDatumJ(st.van):'Kies datum','data-pick="datum" data-stap="van"',st.picker==='datum'&&st.stap==='van')}${pickBtn('Tot en met',st.tot?nlDatumJ(st.tot):'Kies datum','data-pick="datum" data-stap="tot"',st.picker==='datum'&&st.stap==='tot')}</div>
     ${st.picker==='datum'?calPanel(st):''}
     <div class="g2"><label class="lbl"><span>Reden</span><select class="inp" id="v-reden">${['Vrije dag','Vakantie','Dokter of tandarts','Familie','Anders'].map(x=>`<option ${st.reden===x?'selected':''}>${x}</option>`).join('')}</select></label><label class="lbl"><span>Toelichting (optioneel)</span><input class="inp" id="v-toel" value="${esc(st.toel)}" placeholder="Bijv. bruiloft zus"></label></div>
     ${conf.length?`<div class="warn">${I.warn}<span>Je staat in deze periode al ingepland op ${conf.map(i=>esc(S.klussen[i.klus_id].naam)+' ('+periode(i.start_datum,i.eind_datum)+')').join(', ')}. De planner krijgt hiervan een melding en zoekt een vervanger.</span></div>`:''}
