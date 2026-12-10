@@ -292,6 +292,7 @@ button.lrow:disabled{cursor:default}
 .status{font-size:12px;border-radius:3px;padding:4px 8px;background:var(--secondary)}
 .status.bezig{background:var(--oranje)}
 .status.afgerond{background:var(--muted);color:var(--muted-fg)}
+.status.uitgesteld{background:#FBE3E1;color:#8A2B22}
 .sect{margin-bottom:24px}
 .sect h2{font-size:18px;display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
 .sect h2 small{font-family:var(--sans);text-transform:none;font-size:14px;color:var(--muted-fg)}
@@ -544,7 +545,7 @@ async function put(col,id,data){
 }
 /* schrijfacties gaan op volgorde de deur uit (eerst klant, dan klus, dan inplanning) */
 let wachtrij=Promise.resolve();function inRij(f){wachtrij=wachtrij.then(f,f);return wachtrij}
-async function del(col,id){delete S[col][id];inpsCache=null;if(!db)return;return inRij(async()=>{const {error}=await db.from(TABEL[col]).delete().eq('id',id);if(error){toast(foutTekst(error),1);herlaad(col)}})}
+async function del(col,id){const oud=S[col][id];if(col==='inplanningen'&&oud&&S.klussen[oud.klus_id])S.klussen[oud.klus_id].aantalInp=Math.max(0,(S.klussen[oud.klus_id].aantalInp||0)-1);delete S[col][id];inpsCache=null;if(!db)return;return inRij(async()=>{const {error}=await db.from(TABEL[col]).delete().eq('id',id);if(error){toast(foutTekst(error),1);herlaad(col)}})}
 /* Supabase geeft maximaal 1000 rijen per verzoek: haal alles op in blokken */
 async function alleRijen(q){let rijen=[];for(let v=0;;v+=1000){const {data,error}=await q().range(v,v+999);if(error)return {error};rijen=rijen.concat(data||[]);if(!data||data.length<1000)return {data:rijen}}}
 async function laad(col){
@@ -692,7 +693,7 @@ function klussenLijst(){
   const term=S.zoek.trim().toLowerCase();const P=planner();const hm=mk(today());
   const ov=klusOverzicht().filter(o=>!term||[o.k.naam,o.k.plaats,o.k.adres].join(' ').toLowerCase().includes(term));
   const niet=ov.filter(o=>!o.eerste&&!o.k.aantalInp);const per={};ov.forEach(o=>{if(!o.eerste)return;const s=mk(o.eerste);if(s<S.klusMaand)return;(per[s]=per[s]||[]).push(o)});
-  const rij=o=>{const k=o.k,e=o.l[0],kl=S.klanten[k.klant_id];return `<button type="button" class="lrow k-${esc(k.kleur)}" ${P?`data-a="open-k" data-k="${esc(k.id)}"`:'disabled'}><span class="bar kdot"></span><div class="main"><div class="sb">${esc(k.naam)} ${k.ghl_id?'<span class="tag" title="Automatisch aangemaakt vanuit GoHighLevel">CRM</span>':''}</div><div class="sub">${esc((kl&&kl.adres)||k.adres)}${o.eerste?' · '+(o.eerste===o.laatste?nlKort(o.eerste):nlKort(o.eerste)+' – '+nlKort(o.laatste)):''}</div>${e?`<div class="sub" style="font-size:12px;display:flex;align-items:center;gap:6px">${I.clock} ${esc(e.starttijd)} · ${esc(e.verzamelplek)}</div>`:''}</div><div class="stack">${o.mids.slice(0,4).map(id=>av(mon(id),1)).join('')}</div>${o.eerste?`<span class="status ${esc(k.status)}">${esc(k.status||'gepland')}</span>`:''}</button>`};
+  const rij=o=>{const k=o.k,e=o.l[0],kl=S.klanten[k.klant_id];return `<button type="button" class="lrow k-${esc(k.kleur)}" ${P?`data-a="open-k" data-k="${esc(k.id)}"`:'disabled'}><span class="bar kdot"></span><div class="main"><div class="sb">${esc(k.naam)} ${k.ghl_id?'<span class="tag" title="Automatisch aangemaakt vanuit GoHighLevel">CRM</span>':''}</div><div class="sub">${esc((kl&&kl.adres)||k.adres)}${o.eerste?' · '+(o.eerste===o.laatste?nlKort(o.eerste):nlKort(o.eerste)+' – '+nlKort(o.laatste)):''}</div>${e?`<div class="sub" style="font-size:12px;display:flex;align-items:center;gap:6px">${I.clock} ${esc(e.starttijd)} · ${esc(e.verzamelplek)}</div>`:''}</div><div class="stack">${o.mids.slice(0,4).map(id=>av(mon(id),1)).join('')}</div>${o.eerste?`<span class="status ${esc(k.status)}">${esc(k.status||'gepland')}</span>`:k.status==='uitgesteld'?'<span class="status uitgesteld">uitgesteld</span>':''}</button>`};
   let h='';
   if(niet.length)h+=`<section class="sect"><h2>Nog in te plannen <small>${niet.length}</small></h2><div class="box divide">${niet.map(rij).join('')}</div></section>`;
   Object.keys(per).sort().forEach(s=>{h+=`<section class="sect ${s<hm?'past':''}"><h2>${maandTitel(s)} <small>${per[s].length} montage${per[s].length===1?'':'s'}</small></h2><div class="box divide">${per[s].sort((a,b)=>a.eerste.localeCompare(b.eerste)).map(rij).join('')}</div></section>`});
@@ -896,7 +897,9 @@ function montageDialoog(o){
     <div class="lbl"><span>Kleur</span><div class="kleuren">${KLEUREN.map(([k,l])=>`<button type="button" class="k-${k}" data-kleur="${k}" aria-label="${l}" title="${l}" aria-pressed="${st.kleur===k}"></button>`).join('')}</div></div>
     <label class="lbl"><span>Notitie voor de monteurs (optioneel)</span><textarea class="inp" id="f-notitie" rows="3" placeholder="Bijv. sleutel bij de buren, achterom">${esc(st.notitie)}</textarea></label>
     <p class="err" id="f-err" role="alert" style="margin:0;color:var(--destructive);font-size:14px"></p>
-    <div class="acts">${bewerk?(st.bevestig?`<div class="l"><span style="color:var(--destructive);font-size:14px">Zeker weten?</span><button type="button" class="btn btn-d" id="f-del-ja">Ja, verwijderen</button><button type="button" class="btn btn-g" id="f-del-nee">Nee</button></div>`:`<button type="button" class="btn btn-g l" id="f-del" style="color:var(--destructive)">Verwijderen</button>`):''}<button type="button" class="btn btn-o" data-a="close">Annuleren</button><button type="button" class="btn btn-p" id="f-save">Opslaan</button></div>`);
+    <div class="acts">${bewerk?(st.bevestig==='uitstel'?`<div class="l"><span style="font-size:14px">Montage weghalen? De klus blijft staan bij Nog in te plannen.</span><button type="button" class="btn btn-p" id="f-uit-ja">Ja, uitstellen</button><button type="button" class="btn btn-g" id="f-del-nee">Nee</button></div>`:
+      st.bevestig?`<div class="l"><span style="color:var(--destructive);font-size:14px">Klus en montage helemaal verwijderen?</span><button type="button" class="btn btn-d" id="f-del-ja">Ja, verwijderen</button><button type="button" class="btn btn-g" id="f-del-nee">Nee</button></div>`:
+      `<div class="l" style="display:flex;gap:4px">${inp?`<button type="button" class="btn btn-g" id="f-uit" title="Montage weghalen, klus bewaren">Uitstellen</button>`:''}<button type="button" class="btn btn-g" id="f-del" style="color:var(--destructive)">Verwijderen</button></div>`):''}<button type="button" class="btn btn-o" data-a="close">Annuleren</button><button type="button" class="btn btn-p" id="f-save">Opslaan</button></div>`);
     wire();
   };
   const val=id=>{const e=document.getElementById(id);return e?e.value:null};
@@ -915,7 +918,10 @@ function montageDialoog(o){
     g('f-plek').addEventListener('change',()=>{lees();redraw(st.plek==='anders'?'f-plekvrij':'f-plek')});
     modal.querySelectorAll('[data-mk]').forEach(c=>c.addEventListener('change',()=>{lees();const id=c.dataset.mk;st.gekozen=c.checked?[...st.gekozen,id]:st.gekozen.filter(x=>x!==id);redraw()}));
     modal.querySelectorAll('[data-kleur]').forEach(b=>b.addEventListener('click',()=>{lees();st.kleur=b.dataset.kleur;redraw()}));
-    if(g('f-del'))g('f-del').addEventListener('click',()=>{lees();st.bevestig=true;redraw()});
+    if(g('f-del'))g('f-del').addEventListener('click',()=>{lees();st.bevestig='weg';redraw()});
+    if(g('f-uit'))g('f-uit').addEventListener('click',()=>{lees();st.bevestig='uitstel';redraw()});
+    /* uitstellen: alleen deze montage weg; de klus blijft en gaat terug naar "Nog in te plannen" */
+    if(g('f-uit-ja'))g('f-uit-ja').addEventListener('click',()=>{del('inplanningen',inp.id);const overig=inps().some(i=>i.klus_id===klus.id);if(!overig)put('klussen',klus.id,Object.assign({},klus,{status:'uitgesteld'}));closeModal();toast(overig?'Montage weggehaald':'Montage uitgesteld. De klus staat bij Nog in te plannen.')});
     if(g('f-del-nee'))g('f-del-nee').addEventListener('click',()=>{lees();st.bevestig=false;redraw()});
     if(g('f-del-ja'))g('f-del-ja').addEventListener('click',()=>{if(inp)del('inplanningen',inp.id);const overig=inps().filter(i=>i.klus_id===klus.id&&(!inp||i.id!==inp.id));if(!overig.length)del('klussen',klus.id);closeModal();toast('Montage verwijderd')});
     g('f-save').addEventListener('click',opslaan);
@@ -933,7 +939,7 @@ function montageDialoog(o){
     const kId=c?c.id:uid('kl');
     put('klanten',kId,Object.assign({},c||{},{naam:c?c.naam:naam,adres:st.adres.trim(),email:st.email.trim()||null,telefoon:st.telefoon.trim()||null}));
     const klusId=klus?klus.id:uid('ks');
-    put('klussen',klusId,Object.assign({},klus||{status:'gepland',omschrijving:'',google_event_id:null,agenda_status:'concept'},{naam:st.titel.trim()||montageTitel(st.type,naam),adres:st.adres.split(',')[0].trim(),plaats:plaatsUit(st.adres),kleur:st.kleur,klant_id:kId,type:st.type}));
+    put('klussen',klusId,Object.assign({},klus||{status:'gepland',omschrijving:'',google_event_id:null,agenda_status:'concept'},{naam:st.titel.trim()||montageTitel(st.type,naam),adres:st.adres.split(',')[0].trim(),plaats:plaatsUit(st.adres),kleur:st.kleur,klant_id:kId,type:st.type},klus&&klus.status==='uitgesteld'?{status:'gepland'}:{}));
     const inpId=inp?inp.id:uid('in');
     put('inplanningen',inpId,{klus_id:klusId,start_datum:st.van,tot:undefined,eind_datum:st.tot,dagdeel:'hele dag',starttijd:st.starttijd||'07:00',eindtijd:st.heleDag?null:st.eindtijd,verzamelplek:plek,notitie:st.notitie.trim()||null,monteur_ids:st.gekozen});
     closeModal();toast(inp?'Montage bijgewerkt':'Montage ingepland');

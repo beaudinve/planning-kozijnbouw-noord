@@ -61,6 +61,10 @@ create table if not exists public.klussen (
   agenda_status    text,
   aangemaakt       timestamptz not null default now()
 );
+-- status 'uitgesteld': montage weggehaald (bijv. late levering), klus moet opnieuw worden ingepland
+alter table public.klussen drop constraint if exists klussen_status_check;
+alter table public.klussen add constraint klussen_status_check
+  check (status in ('gepland','bezig','afgerond','uitgesteld'));
 -- id van de opportunity in GoHighLevel: voorkomt dat een klus dubbel binnenkomt
 alter table public.klussen add column if not exists ghl_id text unique;
 
