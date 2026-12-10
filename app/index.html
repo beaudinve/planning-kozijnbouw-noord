@@ -1081,8 +1081,8 @@ function viewLogin(){
   <p class="mut" style="font-size:13px;margin:0">Met je bedrijfsaccount van Kozijnbouw Noord.</p>
   <div class="of"><span>of</span></div>
   ${loginStatus.verstuurd?`<div class="note" style="margin:0">${I.mail}<span>We hebben een inloglink gestuurd naar <b class="sb">${esc(loginStatus.verstuurd)}</b>. Open de mail op dit apparaat en tik op de link. Geen mail? Kijk ook in je spam.</span></div><button type="button" class="btn btn-g" data-a="login-opnieuw">Ander e-mailadres</button>`:
-  `<form id="login-form" style="display:grid;gap:10px" novalidate><label class="lbl"><span>Inloggen met een link per e-mail</span><input class="inp" type="email" id="login-email" autocomplete="email" placeholder="jouw@e-mailadres.nl"></label><button type="submit" class="btn btn-p" style="width:100%;height:48px">${I.mail} Stuur inloglink</button></form>
-  <p class="mut" style="font-size:13px;margin:0">Voor monteurs die zijn uitgenodigd zonder bedrijfsaccount.</p>`}
+  `<form id="login-form" style="display:grid;gap:10px" novalidate><label class="lbl"><span>${loginStatus.ww?'Inloggen met e-mail en wachtwoord':'Inloggen met een link per e-mail'}</span><input class="inp" type="email" id="login-email" autocomplete="email" placeholder="jouw@e-mailadres.nl"></label>${loginStatus.ww?'<label class="lbl"><span>Wachtwoord</span><input class="inp" type="password" id="login-ww" autocomplete="current-password"></label>':''}<button type="submit" class="btn btn-p" style="width:100%;height:48px">${loginStatus.ww?'Inloggen':I.mail+' Stuur inloglink'}</button></form>
+  <p class="mut" style="font-size:13px;margin:0">${loginStatus.ww?'Alleen voor accounts waarvoor de eigenaar een wachtwoord heeft ingesteld.':'Voor monteurs die zijn uitgenodigd zonder bedrijfsaccount.'} <a href="#" data-a="login-ww">${loginStatus.ww?'Liever een inloglink':'Inloggen met wachtwoord'}</a></p>`}
   </div></div>`;
 }
 function viewGeenToegang(){
@@ -1102,13 +1102,17 @@ document.addEventListener('submit',async e=>{
   const email=document.getElementById('login-email').value.trim().toLowerCase();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){loginStatus={fout:true,verstuurd:'',tekst:'Vul een geldig e-mailadres in.'};render();return}
   const b=e.target.querySelector('button[type=submit]');b.disabled=true;b.textContent='Bezig…';
+  if(loginStatus.ww){const {error}=await db.auth.signInWithPassword({email,password:document.getElementById('login-ww').value});
+    if(error){loginStatus={ww:true,fout:true,verstuurd:'',tekst:/invalid/i.test(error.message)?'E-mailadres of wachtwoord klopt niet.':'Inloggen is niet gelukt: '+error.message};render()}
+    return}
   const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:ADRES()}});
   if(error){loginStatus={fout:true,verstuurd:'',tekst:/Database error|Geen toegang|not allowed|Signups/i.test(error.message)?'Dit e-mailadres heeft geen toegang. Vraag de eigenaar om een uitnodiging.':/rate|seconds/i.test(error.message)?'Je hebt net al een link aangevraagd. Wacht een minuut en probeer het opnieuw.':'Er ging iets mis: '+error.message}}
   else loginStatus={fout:false,tekst:'',verstuurd:email};
   render();
 });
 document.addEventListener('click',async e=>{
-  const a=e.target.closest&&e.target.closest('[data-a="login-google"],[data-a="login-opnieuw"]');if(!a)return;
+  const a=e.target.closest&&e.target.closest('[data-a="login-google"],[data-a="login-opnieuw"],[data-a="login-ww"]');if(!a)return;
+  if(a.dataset.a==='login-ww'){e.preventDefault();loginStatus={ww:!loginStatus.ww,tekst:'',fout:false,verstuurd:''};render();return}
   if(a.dataset.a==='login-opnieuw'){loginStatus={tekst:'',fout:false,verstuurd:''};render();return}
   const dom=(window.KBN_CONFIG&&window.KBN_CONFIG.googleDomein)||'';
   const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:ADRES(),queryParams:Object.assign({prompt:'select_account'},dom?{hd:dom}:{})}});
