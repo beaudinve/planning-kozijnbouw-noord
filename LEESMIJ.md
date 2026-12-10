@@ -8,7 +8,7 @@ Er zijn drie onderdelen nodig:
 
 Daarna kun je twee koppelingen aanzetten:
 
-- **GoHighLevel → planning** (stap 8): een lead in de pipeline "Planning & Montage" wordt automatisch een klus.
+- **GoHighLevel → planning** (stap 8): een lead in de fase "Opdracht akkoord" van de pipeline "Montage en oplevering" wordt automatisch een klus.
 - **Planning → Google Agenda** (stap 9): elke inplanning komt in een Google-agenda.
 
 Reken op ongeveer een uur voor stap 1 tot en met 7, en een half uur voor de koppelingen. Doe de stappen in deze volgorde.
@@ -144,7 +144,7 @@ Ga naar **Authentication → Sign In / Providers**. Laat **Allow new users to si
 
 ## Stap 8 — Koppeling GoHighLevel → planning
 
-Komt een lead in de pipeline **Planning & Montage**, dan staat hij binnen een paar seconden in de app onder **Klussen → Nog in te plannen**, met het label **CRM**. Klant, adres, telefoon en e-mail komen mee. Komt dezelfde lead later nog eens langs, dan wordt de bestaande klus bijgewerkt en niet dubbel aangemaakt.
+Komt een lead in de pipeline **Montage en oplevering**, fase **Opdracht akkoord**, dan staat hij binnen een paar seconden in de app onder **Klussen → Nog in te plannen**, met het label **CRM**. Klant, adres, telefoon en e-mail komen mee. Komt dezelfde lead later nog eens langs, dan wordt de bestaande klus bijgewerkt en niet dubbel aangemaakt.
 
 **A. De ontvanger in Supabase**
 
@@ -158,8 +158,8 @@ Komt een lead in de pipeline **Planning & Montage**, dan staat hij binnen een pa
 **B. De workflow in GoHighLevel**
 
 1. Ga naar **Automation → Workflows → Create Workflow → Start from scratch**.
-2. **Trigger:** **Pipeline Stage Changed**. Voeg een filter toe: **In pipeline** is **Planning & Montage**.
-   Maak je soms een opportunity direct in die pipeline aan? Voeg dan ook de trigger **Opportunity Created** toe, met hetzelfde filter.
+2. **Trigger:** **Pipeline Stage Changed**, met de filters **In pipeline** is **Montage en oplevering** en **Pipeline stage** is **Opdracht akkoord**.
+   Maak je soms een opportunity direct in die fase aan? Voeg dan ook de trigger **Opportunity Created** toe, met dezelfde filters.
 3. **Actie:** **Webhook** (onder Send Data).
    - **Method:** POST
    - **URL:** `https://dndvljzjhrrzupgwljxq.supabase.co/functions/v1/ghl-klus?sleutel=JOUW-GHL-GEHEIM`
@@ -179,7 +179,7 @@ Komt een lead in de pipeline **Planning & Montage**, dan staat hij binnen een pa
 
      Staat een waarde niet in de lijst, laat die regel dan weg. De functie gebruikt dan wat GoHighLevel standaard meestuurt.
 4. Klik op **Save** en zet de workflow op **Publish**.
-5. **Testen:** zet een testlead in de pipeline Planning & Montage. Kijk in de app bij **Klussen**. Niets te zien? Kijk in Supabase bij **Edge Functions → ghl-klus → Logs** wat er binnenkwam.
+5. **Testen:** zet een testlead in de fase Opdracht akkoord. Kijk in de app bij **Klussen**. Niets te zien? Kijk in Supabase bij **Edge Functions → ghl-klus → Logs** wat er binnenkwam.
 
 ## Stap 9 — Koppeling planning → Google Agenda
 
