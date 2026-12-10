@@ -371,6 +371,7 @@ create table if not exists private.koppelingen (
   agenda_url      text,
   agenda_sleutel  text
 );
+alter table private.koppelingen enable row level security;
 insert into private.koppelingen (id) values (1) on conflict (id) do nothing;
 
 do $$
