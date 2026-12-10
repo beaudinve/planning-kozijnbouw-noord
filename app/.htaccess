@@ -1,0 +1,28 @@
+# Planning Kozijnbouw Noord — instellingen voor de webserver (Apache in Plesk)
+# Elk blok staat in <IfModule>: ontbreekt een servermodule, dan slaat Apache
+# dat blok over in plaats van de hele site met een foutpagina te blokkeren.
+
+# Altijd via https
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # De app en de instellingen nooit oud uit de cache laden
+  <FilesMatch "^(index\.html|config\.js)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+
+  # Niet in zoekmachines en niet in een frame van een andere site
+  Header set X-Robots-Tag "noindex, nofollow"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Handleiding en database-script niet online zetten
+<FilesMatch "\.(md|sql|mjs|ts|gs)$">
+  Require all denied
+</FilesMatch>
