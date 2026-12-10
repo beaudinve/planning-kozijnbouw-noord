@@ -183,10 +183,13 @@ Komt een lead in de pipeline **Montage en oplevering**, fase **Opdracht akkoord*
 
 ## Stap 9 — Koppeling planning → Google Agenda
 
-Elke montage die je inplant, wijzigt of verwijdert, komt binnen een paar seconden in de Google-agenda **Planning monteurs** van `info@kozijnbouwnoord.nl`. Die agenda kun je delen met planners. Wil je dat monteurs de afspraak ook in hun eigen agenda krijgen, zet dan in het script `MONTEURS_UITNODIGEN` op `true`. Monteurs met een e-mailadres in de app krijgen dan een uitnodiging.
+Elke montage die je inplant, wijzigt of verwijdert, komt binnen een paar seconden in de Google-agenda **MONTAGE KZBN** van `info@kozijnbouwnoord.nl`:
 
-- Een montage van één dag met begin- en eindtijd wordt een afspraak met tijden.
-- Een montage van meerdere dagen wordt één afspraak "hele dag" over al die dagen, met de starttijd voor de titel.
+- **Titel:** `Montage - Voornaam Achternaam` (de naam van de klant).
+- **Locatie:** het adres van de klant.
+- **Notitie:** alleen het e-mailadres van de klant. Een andere workflow leest dat daar uit; zet er niets anders bij.
+- **Gasten:** alleen kenan@kozijnbouwnoord.nl en bram@kozijnbouwnoord.nl (aan te passen bovenaan het script, bij `GASTEN`).
+- Een montage van één dag met begin- en eindtijd wordt een afspraak met tijden; een montage van meerdere dagen wordt één afspraak "hele dag" over al die dagen.
 
 **A. Het script in Google**
 
@@ -194,7 +197,7 @@ Elke montage die je inplant, wijzigt of verwijdert, komt binnen een paar seconde
 2. Vervang alle code door de inhoud van `google-agenda/Code.gs`.
 3. Bedenk een tweede geheim van ongeveer 32 letters en cijfers, het **agenda-geheim**. Vul het in bij `SLEUTEL` bovenaan het script.
 4. Ga naar **Projectinstellingen** (tandwiel) en kies bij **Tijdzone** "(GMT+01:00) Amsterdam".
-5. Kies bovenin de functie **testAgenda** en klik op **Uitvoeren**. Geef toestemming voor Google Agenda. De agenda **Planning monteurs** verschijnt nu in Google Agenda.
+5. Kies bovenin de functie **testAgenda** en klik op **Uitvoeren**. Geef toestemming voor Google Agenda. In het logboek moet staan: Agenda gevonden: MONTAGE KZBN.
 6. Klik op **Implementeren → Nieuwe implementatie**. Kies als type **Web-app**.
    - **Uitvoeren als:** Ik
    - **Wie heeft toegang:** Iedereen

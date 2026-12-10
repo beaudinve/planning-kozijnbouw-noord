@@ -3,19 +3,18 @@
  *
  * Dit script draait in het Google-account van de eigenaar (info@kozijnbouwnoord.nl).
  * De planningsdatabase stuurt bij elke nieuwe, gewijzigde of verwijderde
- * inplanning een bericht; het script zet de afspraak in de agenda, werkt hem bij
- * of haalt hem weg. Installeren: zie LEESMIJ.md, stap 9.
+ * inplanning een bericht; het script zet de afspraak in de agenda MONTAGE KZBN,
+ * werkt hem bij of haalt hem weg. Installeren: zie LEESMIJ.md, stap 9.
  */
 
 // Hetzelfde geheim als in Supabase (private.koppelingen, agenda_sleutel)
 const SLEUTEL = 'PLAK-HIER-HET-GEHEIM';
 
-// De agenda waarin de montages komen. Bestaat hij niet, dan maakt het script hem aan.
-const AGENDA_NAAM = 'Planning monteurs';
+// De agenda waarin de montages komen (moet al bestaan in dit Google-account)
+const AGENDA_NAAM = 'MONTAGE KZBN';
 
-// true = monteurs met een e-mailadres in de app worden uitgenodigd voor de
-// afspraak, zodat die ook in hun eigen agenda staat. Ze krijgen dan een mail.
-const MONTEURS_UITNODIGEN = false;
+// Alleen deze mensen worden voor elke montage uitgenodigd
+const GASTEN = ['kenan@kozijnbouwnoord.nl', 'bram@kozijnbouwnoord.nl'];
 
 function doPost(e) {
   let d;
@@ -44,8 +43,11 @@ function doPost(e) {
     // Eén dag met begin- en eindtijd: afspraak met tijden.
     // Meerdere dagen of geen eindtijd: hele-dag-afspraak, met de starttijd in de titel.
     const metTijd = d.start_datum === d.eind_datum && !!d.eindtijd;
-    const titel = metTijd ? d.titel : d.starttijd + ' · ' + d.titel;
-    const opties = { location: d.locatie || '', description: d.omschrijving || '' };
+    // Titel "Montage - Voornaam Achternaam", adres van de klant als locatie,
+    // alleen het e-mailadres van de klant als notitie (voor een andere workflow)
+    const titel = d.titel;
+    const opties = { location: d.locatie || '', description: d.omschrijving || '',
+                     guests: GASTEN.join(','), sendInvites: true };
 
     // Zelfde soort afspraak: bijwerken. Van hele dag naar tijden (of andersom): opnieuw aanmaken.
     if (ev && ev.isAllDayEvent() === !metTijd) {
@@ -59,12 +61,10 @@ function doPost(e) {
         : agenda.createAllDayEvent(titel, datum(d.start_datum), dagErna(d.eind_datum), opties);
     }
 
-    if (MONTEURS_UITNODIGEN) {
-      const nu = (d.gasten || []).map(String);
-      ev.getGuestList().forEach(g => { if (nu.indexOf(g.getEmail().toLowerCase()) < 0) ev.removeGuest(g.getEmail()); });
-      const al = ev.getGuestList().map(g => g.getEmail().toLowerCase());
-      nu.forEach(m => { if (al.indexOf(m) < 0) ev.addGuest(m); });
-    }
+    // Gastenlijst gelijk houden aan GASTEN
+    ev.getGuestList().forEach(g => { if (GASTEN.indexOf(g.getEmail().toLowerCase()) < 0) ev.removeGuest(g.getEmail()); });
+    const al = ev.getGuestList().map(g => g.getEmail().toLowerCase());
+    GASTEN.forEach(m => { if (al.indexOf(m) < 0) ev.addGuest(m); });
 
     opslag.setProperty(sleutel, JSON.stringify({ v: d.versie, e: ev.getId() }));
     return uit('opgeslagen');
@@ -75,7 +75,8 @@ function doPost(e) {
 
 function kiesAgenda() {
   const lijst = CalendarApp.getCalendarsByName(AGENDA_NAAM);
-  return lijst.length ? lijst[0] : CalendarApp.createCalendar(AGENDA_NAAM, { color: CalendarApp.Color.ORANGE });
+  if (!lijst.length) throw new Error('Agenda "' + AGENDA_NAAM + '" niet gevonden in dit Google-account');
+  return lijst[0];
 }
 
 // '2026-12-14' en '07:30' -> datum in de tijdzone van dit script (Europe/Amsterdam)
@@ -93,7 +94,7 @@ function uit(tekst) {
   return ContentService.createTextOutput(tekst);
 }
 
-// Eenmalig uitvoeren (knop "Uitvoeren") om toestemming te geven en de agenda aan te maken.
+// Eenmalig uitvoeren (knop "Uitvoeren") om toestemming te geven en te controleren dat de agenda er is.
 function testAgenda() {
   Logger.log('Agenda gevonden: ' + kiesAgenda().getName());
 }

@@ -308,7 +308,7 @@ create policy pr_eigen on public.profielen for select to authenticated
 
 -- ---------------------------------------------------------------------
 --  Koppeling 1: GoHighLevel -> planning
---  Een lead die in de pipeline "Planning & Montage" komt, wordt via de
+--  Een lead in fase "Opdracht akkoord" (pipeline "Montage en oplevering") wordt via de
 --  edge function ghl-klus een klant plus een klus "Nog in te plannen".
 --  Komt dezelfde opportunity nog eens binnen, dan wordt de bestaande klus
 --  bijgewerkt (adres en klant), niet dubbel aangemaakt. Naam, kleur,
@@ -389,8 +389,6 @@ declare
   i        public.inplanningen%rowtype;
   k        public.klussen%rowtype;
   kl       public.klanten%rowtype;
-  namen    text;
-  mails    jsonb;
   bericht  jsonb;
 begin
   select agenda_url, agenda_sleutel into url, sleutel from private.koppelingen where id = 1;
@@ -408,26 +406,20 @@ begin
     end if;
     select * into k from public.klussen where id = i.klus_id;
     select * into kl from public.klanten where id = k.klant_id;
-    select string_agg(m.naam, ', ' order by m.naam),
-           coalesce(jsonb_agg(lower(m.email)) filter (where coalesce(m.email, '') <> ''), '[]'::jsonb)
-      into namen, mails
-      from public.monteurs m where m.id = any(i.monteur_ids);
+    -- Afspraak volgens de afspraken van Kozijnbouw Noord:
+    --   titel        "Montage - Voornaam Achternaam" (naam van de klant)
+    --   locatie      adres van de klant (anders het adres van de klus)
+    --   omschrijving alleen het e-mailadres van de klant; een andere
+    --                workflow leest dat daar uit, dus niets anders erbij
     bericht := bericht || jsonb_build_object(
-      'titel',       k.naam || coalesce(' (' || namen || ')', ''),
+      'titel',       'Montage - ' || coalesce(nullif(btrim(kl.naam), ''),
+                       regexp_replace(k.naam, '^(Montage|Inmeten|Service|Werkplaats) - ', '')),
       'start_datum', i.start_datum,
       'eind_datum',  i.eind_datum,
       'starttijd',   i.starttijd,
       'eindtijd',    i.eindtijd,
-      'locatie',     nullif(concat_ws(', ', k.adres, k.plaats), ''),
-      'gasten',      mails,
-      'omschrijving', concat_ws(E'\n',
-        'Monteurs: ' || coalesce(namen, 'nog niemand'),
-        'Start: ' || i.starttijd || coalesce(' tot ' || i.eindtijd, ''),
-        'Verzamelen: ' || i.verzamelplek,
-        'Klant: ' || nullif(concat_ws(' · ', kl.naam, kl.telefoon), ''),
-        'Notitie: ' || i.notitie,
-        k.omschrijving,
-        'Planning: https://planning.kozijnbouwnoord.nl'));
+      'locatie',     coalesce(nullif(btrim(kl.adres), ''), nullif(concat_ws(', ', k.adres, k.plaats), '')),
+      'omschrijving', coalesce(kl.email, ''));
   end if;
   perform net.http_post(url := url, body := bericht,
                         headers := '{"Content-Type": "application/json"}'::jsonb,
@@ -443,6 +435,10 @@ begin
     else
       perform private.agenda_stuur(new.id, 'opslaan');
     end if;
+  elsif tg_table_name = 'klanten' then
+    -- klant gewijzigd: naam, adres en e-mail staan in elke afspraak van die klant
+    perform private.agenda_stuur(x.id, 'opslaan')
+      from public.inplanningen x join public.klussen k on k.id = x.klus_id where k.klant_id = new.id;
   else
     -- klus gewijzigd: naam of adres staat in elke afspraak van die klus
     perform private.agenda_stuur(x.id, 'opslaan') from public.inplanningen x where x.klus_id = new.id;
@@ -458,6 +454,11 @@ create trigger agenda after update of naam, adres, plaats, omschrijving, klant_i
   for each row
   when ((old.naam, old.adres, old.plaats, old.omschrijving, old.klant_id)
         is distinct from (new.naam, new.adres, new.plaats, new.omschrijving, new.klant_id))
+  execute function private.agenda_trigger();
+drop trigger if exists agenda on public.klanten;
+create trigger agenda after update of naam, adres, email on public.klanten
+  for each row
+  when ((old.naam, old.adres, old.email) is distinct from (new.naam, new.adres, new.email))
   execute function private.agenda_trigger();
 
 -- Ingelogde gebruikers mogen de tabellen aanspreken; wat ze precies

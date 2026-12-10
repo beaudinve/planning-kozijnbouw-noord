@@ -75,7 +75,7 @@ const janU = await account('jan@gmail.com');
 await login(janU);
 const plannerU = await account('planner@kozijnbouwnoord.nl', 'google');
 await login(plannerU);
-const klant = (await een(`insert into klanten (naam, telefoon) values ('Fam. Woltman','0612345678') returning id`)).id;
+const klant = (await een(`insert into klanten (naam, telefoon, email, adres) values ('Ida Woltman','0612345678','ida@woltman.nl','Dorpsstraat 1, 9711 AB Groningen') returning id`)).id;
 const k1 = (await een(`insert into klussen (naam, adres, plaats, klant_id) values ('Montage - Ida Woltman','Dorpsstraat 1','Groningen',$1) returning id`, [klant])).id;
 const k2 = (await een(`insert into klussen (naam) values ('Montage - Ander') returning id`)).id;
 await db.query(`insert into inplanningen (klus_id, start_datum, eind_datum, monteur_ids) values
@@ -203,15 +203,21 @@ await test('zonder ingesteld script wordt niets verstuurd', async () => {
   gelijk((await berichten()).length, 0);
 });
 await db.exec(`update private.koppelingen set agenda_url='https://script.google.com/x', agenda_sleutel='geheim'`);
-await test('nieuwe inplanning gaat naar de agenda met klus, monteurs en adres', async () => {
+await test('nieuwe inplanning: titel "Montage - klantnaam", klantadres, alleen e-mail als notitie', async () => {
   await als(plannerU);
   const i = (await een(`insert into inplanningen (klus_id, start_datum, eind_datum, starttijd, eindtijd, monteur_ids, verzamelplek)
     values ($1,'2027-01-11','2027-01-11','07:30','16:00',array[$2,$3]::uuid[],'Werkplaats') returning id`, [k1, jan, piet])).id;
   await db.exec('reset role');
   const b = (await berichten()).at(-1);
-  gelijk([b.id, b.actie, b.sleutel, b.titel, b.locatie, b.start_datum, b.eindtijd, b.gasten],
-    [i, 'opslaan', 'geheim', 'Montage - Ida Woltman (Jan Jansen, Piet Pieters)', 'Dorpsstraat 1, Groningen', '2027-01-11', '16:00', ['jan@gmail.com']]);
-  if (!b.omschrijving.includes('Klant: Fam. Woltman · 0612345678')) throw new Error('klant ontbreekt in omschrijving');
+  gelijk([b.id, b.actie, b.sleutel, b.titel, b.locatie, b.omschrijving, b.start_datum, b.eindtijd],
+    [i, 'opslaan', 'geheim', 'Montage - Ida Woltman', 'Dorpsstraat 1, 9711 AB Groningen', 'ida@woltman.nl', '2027-01-11', '16:00']);
+});
+await test('klus zonder klant: naam uit de klus, adres van de klus, lege notitie', async () => {
+  await als(plannerU);
+  await db.query(`insert into inplanningen (klus_id, start_datum, eind_datum) values ($1,'2027-02-01','2027-02-03')`, [k2]);
+  await db.exec('reset role');
+  const b = (await berichten()).at(-1);
+  gelijk([b.titel, b.locatie, b.omschrijving], ['Montage - Ander', null, '']);
 });
 await test('wijzigen en verwijderen worden doorgestuurd, met oplopende versie', async () => {
   const voor = (await berichten()).length;
@@ -230,6 +236,12 @@ await test('klus hernoemd: afspraken worden bijgewerkt; niets gewijzigd: geen be
   voor = (await berichten()).length;
   await db.query(`update klussen set naam=naam where id=$1`, [k1]);
   gelijk((await berichten()).length - voor, 0, 'zonder wijziging:');
+});
+await test('klant krijgt nieuw e-mailadres: afspraken worden bijgewerkt', async () => {
+  const voor = (await berichten()).length;
+  await db.query(`update klanten set email='nieuw@woltman.nl' where id=$1`, [klant]);
+  const b = (await berichten()).slice(voor);
+  gelijk(b.length > 0 && b.every(x => x.omschrijving === 'nieuw@woltman.nl'), true);
 });
 await test('app kan het agenda-geheim niet lezen', async () => {
   await als(eigenaar);

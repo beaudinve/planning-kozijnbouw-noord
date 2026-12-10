@@ -29,7 +29,7 @@ function pak(bronnen: Record<string, unknown>[], ...namen: string[]): string | n
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return antwoord(405, 'Alleen POST');
-  const geheim = Deno.env.get('GHL_SLEUTEL');
+  const geheim = Deno.env.get('GHL_SLEUTEL') ?? Deno.env.get('GHL_sleutel');
   if (!geheim || new URL(req.url).searchParams.get('sleutel') !== geheim) return antwoord(401, 'Geen toegang');
 
   let b: Record<string, unknown>;
