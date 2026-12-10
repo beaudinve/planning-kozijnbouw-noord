@@ -64,7 +64,7 @@ a{color:inherit}
 .btn-d{background:var(--destructive);color:#fff}
 .btn-i{width:44px;padding:0}
 .btn:disabled{opacity:.4;cursor:not-allowed}
-.inp{width:100%;height:44px;border:1px solid var(--input);border-radius:var(--radius);background:var(--card);padding:0 12px;font-size:15px}
+.inp{width:100%;height:44px;border:1px solid var(--input);border-radius:var(--radius);background:var(--card);padding:0 12px;font-size:16px;min-width:0}
 textarea.inp{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
 .inp:focus{outline:2px solid var(--oranje);outline-offset:0;border-color:transparent}
 .lbl{display:grid;gap:6px;font-size:14px}
@@ -78,7 +78,10 @@ textarea.inp{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
 
 /* kopbalk */
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--card)}
-header.top{background:var(--card);border-bottom:1px solid var(--border)}
+/* menu blijft bovenaan staan tijdens scrollen; pagina kan nooit breder worden dan het scherm */
+html,body{overflow-x:clip;max-width:100%}
+header.top{background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:env(safe-area-inset-top,0px);z-index:35}
+.main,.brow>div,.sub,.mut,.sb,.lbl{min-width:0;overflow-wrap:anywhere}
 header.top .wrap{display:flex;align-items:center;gap:28px;min-height:64px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px}
 .logo .fd{font-size:13px;line-height:1.05}
@@ -222,7 +225,7 @@ nav.bottom{display:none}
 .login .note{margin:0}
 
 /* beheer */
-.bsec{padding:18px 20px;display:grid;gap:14px}
+.bsec{padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .bsec h2{font-size:18px}
 .brow{display:flex;gap:12px;align-items:flex-start;font-size:14px}
 .brow > svg{flex-shrink:0;margin-top:3px;color:var(--muted-fg)}
@@ -352,8 +355,9 @@ button.lrow:disabled{cursor:default}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .g-type{display:grid;grid-template-columns:140px 1fr;gap:12px}
 @media (max-width:520px){.g2,.g-type{grid-template-columns:1fr}.dlg{padding:20px 16px}}
-.sugg{position:absolute;left:0;right:0;top:100%;z-index:20;margin-top:4px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 24px rgba(37,36,34,.14)}
-.sugg button{display:flex;width:100%;gap:8px;align-items:center;padding:10px 12px;text-align:left;font-size:14px}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:20;margin-top:4px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 24px rgba(37,36,34,.14);max-height:min(320px,50vh);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sugg button{display:flex;flex-direction:column;align-items:flex-start;width:100%;gap:2px;padding:10px 12px;min-height:48px;text-align:left;font-size:14px}
+.sugg button .mut{font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sugg button+button{border-top:1px solid var(--border)}
 .sugg button:hover{background:var(--muted)}
 .mlist label{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;cursor:pointer;font-size:14px}
@@ -877,10 +881,9 @@ function montageDialoog(o){
   const bezetting=()=>{const map={};inps().forEach(i=>{if(inp&&i.id===inp.id)return;if(!overlapt(i.start_datum,i.eind_datum,st.van,st.tot))return;const k=S.klussen[i.klus_id];i.monteur_ids.forEach(m=>{(map[m]=map[m]||[]).push(k?k.naam:'klus')})});return map};
   const draw=()=>{
     const bz=bezetting();const dubbel=st.gekozen.filter(m=>bz[m]);const lijst=monteurs().filter(m=>m.actief!==false||st.gekozen.includes(m.id));
-    const term=st.klantNaam.trim().toLowerCase();const sugg=term?L('klanten').filter(c=>c.naam.toLowerCase().includes(term)&&c.naam.toLowerCase()!==term).slice(0,6):[];
     openModal(`<h2 id="dlg-t">${bewerk?'Montage wijzigen':'Montage inplannen'}</h2>
     <div class="g-type"><label class="lbl"><span>Type</span><select class="inp" id="f-type">${TYPEN.map(t=>`<option ${st.type===t?'selected':''}>${t}</option>`).join('')}</select></label><label class="lbl"><span>Titel</span><input class="inp" id="f-titel" value="${esc(st.titel)}" placeholder="Montage - …"></label></div>
-    <div class="lbl" style="position:relative"><label for="f-klant">Klantnaam</label><input class="inp" id="f-klant" value="${esc(st.klantNaam)}" placeholder="Bijv. Fam. Bakker" autocomplete="off" ${!bewerk?'data-focus':''}>${st.sugg&&sugg.length?`<div class="sugg" id="f-sugg">${sugg.map(c=>`<button type="button" data-klant="${esc(c.id)}"><span class="sb">${esc(c.naam)}</span><span class="mut" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.adres)}</span></button>`).join('')}</div>`:''}</div>
+    <div class="lbl" style="position:relative" id="f-klantw"><label for="f-klant">Klant</label><div style="display:flex;gap:8px"><input class="inp" id="f-klant" value="${esc(st.klantNaam)}" placeholder="Zoek of typ een nieuwe naam" autocomplete="off" enterkeyhint="search" ${!bewerk?'data-focus':''}>${L('klanten').length?`<button type="button" class="btn btn-o" id="f-kies" aria-expanded="false" style="flex-shrink:0">Kies klant</button>`:''}</div><div class="sugg" id="f-sugg" hidden></div></div>
     <div class="lbl"><label for="f-adres">Adres</label><div style="display:flex;gap:8px"><input class="inp" id="f-adres" value="${esc(st.adres)}" placeholder="Kwelderstraat 68, 8931 BA Leeuwarden"><a class="btn btn-o btn-i" id="f-map" href="${esc(mapsZoek(st.adres))}" target="_blank" rel="noopener" aria-label="Open in Google Maps">${I.pin}</a></div></div>
     <div class="g2"><label class="lbl"><span>E-mailadres klant (optioneel)</span><input class="inp" type="email" id="f-email" value="${esc(st.email)}"></label><label class="lbl"><span>Telefoon klant (optioneel)</span><input class="inp" type="tel" id="f-tel" value="${esc(st.telefoon)}"></label></div>
     <div class="g2">${pickBtn('Van',st.van?nlDatumJ(st.van):'Kies datum','data-pick="datum" data-stap="van"',st.picker==='datum'&&st.stap==='van')}${pickBtn('Tot en met',st.tot?nlDatumJ(st.tot):'Kies datum','data-pick="datum" data-stap="tot"',st.picker==='datum'&&st.stap==='tot')}</div>
@@ -909,9 +912,19 @@ function montageDialoog(o){
     const g=id=>document.getElementById(id);
     g('f-type').addEventListener('change',()=>{lees();if(!st.titelAangepast)st.titel=montageTitel(st.type,st.klantNaam);redraw('f-type')});
     g('f-titel').addEventListener('input',()=>{st.titelAangepast=true});
-    g('f-klant').addEventListener('input',()=>{lees();st.sugg=true;if(!st.titelAangepast){st.titel=montageTitel(st.type,st.klantNaam)}redraw('f-klant')});
-    g('f-klant').addEventListener('blur',()=>setTimeout(()=>{if(!modal.hidden&&st.sugg&&document.activeElement&&!document.activeElement.closest('#f-sugg')){lees();st.sugg=false;const a=document.activeElement&&document.activeElement.id;redraw(a)}},150));
-    modal.querySelectorAll('[data-klant]').forEach(b=>b.addEventListener('mousedown',e=>{e.preventDefault();lees();const c=S.klanten[b.dataset.klant];st.klantNaam=c.naam;st.adres=c.adres||'';st.email=c.email||'';st.telefoon=c.telefoon||'';st.sugg=false;if(!st.titelAangepast)st.titel=montageTitel(st.type,c.naam);redraw('f-adres')}));
+    /* Klant zoeken en kiezen. De lijst wordt ter plekke bijgewerkt, zonder het venster
+       opnieuw op te bouwen: anders sluit het toetsenbord op telefoon en iPad na elke letter. */
+    const box=g('f-sugg'),kies=g('f-kies');
+    const toonKlanten=()=>{const t=g('f-klant').value.trim().toLowerCase();
+      const l=L('klanten').filter(c=>!t||[c.naam,c.adres,c.email,c.telefoon].join(' ').toLowerCase().includes(t)).sort((a,b)=>a.naam.localeCompare(b.naam,'nl')).slice(0,50);
+      box.innerHTML=l.length?l.map(c=>`<button type="button" data-klant="${esc(c.id)}"><span class="sb">${esc(c.naam)}</span><span class="mut">${esc(c.adres||c.email||'')}</span></button>`).join(''):`<div class="mut" style="padding:10px 12px;font-size:13px">Geen bestaande klant gevonden. Bij opslaan wordt "${esc(g('f-klant').value.trim())}" een nieuwe klant.</div>`;
+      box.hidden=false;if(kies)kies.setAttribute('aria-expanded','true')};
+    const verberg=()=>{box.hidden=true;if(kies)kies.setAttribute('aria-expanded','false')};
+    g('f-klant').addEventListener('input',()=>{lees();if(!st.titelAangepast){st.titel=montageTitel(st.type,st.klantNaam);g('f-titel').value=st.titel}if(st.klantNaam.trim()||!box.hidden)toonKlanten()});
+    if(kies)kies.addEventListener('click',()=>{box.hidden?toonKlanten():verberg()});
+    box.addEventListener('pointerdown',e=>{if(e.target.closest('[data-klant]'))e.preventDefault()});
+    box.addEventListener('click',e=>{const b=e.target.closest('[data-klant]');if(!b)return;lees();const c=S.klanten[b.dataset.klant];st.klantNaam=c.naam;st.adres=c.adres||'';st.email=c.email||'';st.telefoon=c.telefoon||'';if(!st.titelAangepast)st.titel=montageTitel(st.type,c.naam);redraw()});
+    modal.querySelector('.dlg').addEventListener('pointerdown',e=>{if(!box.hidden&&!e.target.closest('#f-klantw'))verberg()});
     g('f-adres').addEventListener('input',()=>{g('f-map').href=mapsZoek(g('f-adres').value)});
     wirePickers(st,lees,()=>redraw());
     g('f-hd').addEventListener('change',()=>{lees();if(st.heleDag&&st.picker==='eind')st.picker=null;redraw('f-hd')});
