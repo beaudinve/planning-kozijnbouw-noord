@@ -1072,7 +1072,8 @@ document.addEventListener('input',e=>{if(e.target.id==='zoek'){S.zoek=e.target.v
 /* ---------- opstarten ---------- */
 /* ---------- inloggen ---------- */
 const ADRES=()=>location.origin+location.pathname;
-let loginStatus={tekst:'',fout:false,verstuurd:''};
+/* TIJDELIJK voor het testen: inloggen met wachtwoord staat standaard open. Voor de lancering terugzetten naar ww:false. */
+let loginStatus={ww:true,tekst:'',fout:false,verstuurd:''};
 function urlFout(){const p=new URLSearchParams(location.search.replace(/^\?/,'')+'&'+location.hash.replace(/^#/,''));const e=p.get('error_description')||p.get('error');if(!e)return '';history.replaceState(null,'',location.pathname);return /Geen toegang|Database error/i.test(e)?'Dit account heeft geen toegang. Log in met je bedrijfsaccount, of vraag de eigenaar om een uitnodiging.':(/expired|invalid/i.test(e)?'Deze inloglink is verlopen of al gebruikt. Vraag hieronder een nieuwe aan.':'Inloggen is niet gelukt: '+e)}
 function viewLogin(){
   return `<div class="login"><div class="box login-k"><span class="lg lg-d" style="height:44px" role="img" aria-label="Kozijnbouw Noord"></span><h1 style="font-size:24px;margin-top:8px">Planning</h1>
